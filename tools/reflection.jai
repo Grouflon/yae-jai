@@ -278,6 +278,7 @@ get_flattened_struct_members :: (info: *Type_Info_Struct, note_filter: string, b
 
     for member_type_info, i : info.members
     {
+        pass_note_filter: = false;
         offset: = base_offset + member_type_info.offset_in_bytes;
 
         if member_type_info.type.type == .STRUCT
@@ -292,15 +293,19 @@ get_flattened_struct_members :: (info: *Type_Info_Struct, note_filter: string, b
                 continue;
             }
 
-            // union
-            if member_tis.textual_flags & .UNION
+            // Non tagged-union (skip)
+            if member_tis.textual_flags & .UNION && !(member_tis.textual_flags & .UNION_IS_TAGGED)
             {
-                get_flattened_struct_members(member_tis, note_filter, offset, keys, key_to_type, notes);
                 continue;
+            }
+
+            if member_tis.textual_flags & .UNION && member_tis.textual_flags & .UNION_IS_TAGGED
+            {
+                pass_note_filter = note_filter.count == 0 || has_note(member_tis, note_filter);
             }
         }
         
-        if note_filter.count > 0 && !has_note(*member_type_info, note_filter) { continue; }
+        if !pass_note_filter && note_filter.count > 0 && !has_note(*member_type_info, note_filter) { continue; }
 
         array_add(keys, member_type_info.name);
         table_add(key_to_type, member_type_info.name, .{*info.members[i], offset});

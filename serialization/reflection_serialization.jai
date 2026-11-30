@@ -323,9 +323,49 @@ serialize :: (serializer: *Serializer, data: *void, info: *Type_Info, key: strin
                         return custom_serialize_function(serializer, data, info_struct, key);
                     }
 
-                    // We do not serialize unions
                     if info_struct.textual_flags & .UNION
                     {
+                        // We do not serialize regular unions
+                        if !(info_struct.textual_flags & .UNION_IS_TAGGED) return true;
+
+                        // We do serialize tagged unions
+                        tag_member: *Type_Info_Struct_Member;
+                        tag_member = ifx info_struct.members then *info_struct.members[0];
+                        if tag_member == null return true;
+
+                        // Tag first
+                        tag_data: = data + tag_member.offset_in_bytes;
+                        serialize(serializer, tag_data, tag_member.type, tag_member.name);
+
+                        // Find corresponding member
+                        tag_u64: u64;
+                        size_valid := true;
+                        if tag_member.type.runtime_size ==
+                        {
+                            case 1;  tag_u64 = tag_data.(*u8 ).*.(u64);
+                            case 2;  tag_u64 = tag_data.(*u16).*.(u64);
+                            case 4;  tag_u64 = tag_data.(*u32).*.(u64);
+                            case 8;  tag_u64 = tag_data.(*u64).*;
+                            case;    size_valid = false;
+                        }
+                        member_index: s32 = -1;
+                        if size_valid
+                        {
+                            for info_struct.tagged_union_bindings
+                            {
+                                if it.constant_value == tag_u64
+                                {
+                                    member_index = it.member_index;
+                                    break;
+                                }
+                            }
+                        }
+                        if member_index < 0 || info_struct.members.count <= 0 return true;
+
+                        // Serialize Member
+                        tagged_member: = *info_struct.members[member_index];
+                        tagged_data: = data + tagged_member.offset_in_bytes;
+                        serialize(serializer, tagged_data, tagged_member.type, tagged_member.name);
                         return true;
                     }
 
@@ -339,7 +379,7 @@ serialize :: (serializer: *Serializer, data: *void, info: *Type_Info, key: strin
                     keys, key_to_member_info, notes: = get_flattened_struct_members(info_struct, filter);
                     serialize_filter_function: = get_serialize_filter_function(info_struct);
 
-                    if !serializer_begin_object(serializer, *keys, key) return false;
+                    if !serializer_begin_object(serializer, null, key) return false;
 
                     for key : keys
                     {
