@@ -43,6 +43,7 @@ imgui_canvas_begin :: (using canvas: *ImGuiCanvas, size: Vector2 = .{0,0}) -> bo
     {
         ImGui.ImDrawList.AddRectFilled(draw_list, draw_origin, draw_end, IM_COL32(50, 50, 50, 255));
 
+        ImGui.SetNextItemAllowOverlap();
         ImGui.InvisibleButton("canvas", draw_size, .MouseButtonLeft | .MouseButtonRight | .MouseButtonMiddle);
         ImGui.SetItemKeyOwner(.MouseWheelY);
         is_hovered: = ImGui.IsItemHovered(); // Hovered
