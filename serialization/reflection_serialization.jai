@@ -328,10 +328,19 @@ serialize :: (serializer: *Serializer, data: *void, info: *Type_Info, key: strin
                         // We do not serialize regular unions
                         if !(info_struct.textual_flags & .UNION_IS_TAGGED) return true;
 
+                        // Does wrapping the union into in a object if it has a key makes sense ? I'm not sure
+                        // I think it discriminates inline union from those wrapped into a type but I'm not 100% sure
+                        do_wrap: = key.count > 0; 
+
                         // We do serialize tagged unions
                         tag_member: *Type_Info_Struct_Member;
                         tag_member = ifx info_struct.members then *info_struct.members[0];
                         if tag_member == null return true;
+
+                        if do_wrap
+                        {
+                            if !serializer_begin_object(serializer, null, key) return false;
+                        }
 
                         // Tag first
                         tag_data: = data + tag_member.offset_in_bytes;
@@ -365,7 +374,14 @@ serialize :: (serializer: *Serializer, data: *void, info: *Type_Info, key: strin
                         // Serialize Member
                         tagged_member: = *info_struct.members[member_index];
                         tagged_data: = data + tagged_member.offset_in_bytes;
-                        serialize(serializer, tagged_data, tagged_member.type, tagged_member.name);
+                        tagged_key: = ifx do_wrap then "value" else tagged_member.name;
+                        assert(tagged_key != tag_member.name, "the \"value\" key is reserved for type union data. It can't be used for the tag member name.");
+                        serialize(serializer, tagged_data, tagged_member.type, tagged_key);
+
+                        if do_wrap
+                        {
+                            verify(serializer_end_object(serializer));
+                        }
                         return true;
                     }
 
