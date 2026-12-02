@@ -4,7 +4,8 @@ SimplePool :: struct($T: Type)
     {
         previous: s32;
         next: s32;
-        data: T;
+        used: bool;
+        data: T #align 4;
     }
 
     items: [..]Item;
@@ -22,7 +23,7 @@ PoolList :: struct
 
 pool_item_size :: (_type: *Type_Info) -> s64 #expand
 {
-    return _type.runtime_size + 8;
+    return type_info(SimplePool(*void).Item).runtime_size - 8 + _type.runtime_size;
 }
 
 pool_reset :: (using _pool: *SimplePool($T))
@@ -123,12 +124,13 @@ pool_clear :: (using _pool: *SimplePool($T))
     assert(false);
 }
 
+// Will return null if the item is unused
 pool_get :: (using _pool: *SimplePool($T), _index: s32) -> *T // never store this pointer. It can and will be invalidated when the pool grows
 {
-    assert(_index >= 0 && _index < items.count);
-    assert(is_index_in_list(_pool, _pool.used_list, _index));
-
-    return *items[_index].data;
+    if _index < 0 || _index >= items.count return null;
+    item: = items.data + _index;
+    if !item.used return null;
+    return *item.data;
 }
 
 pool_get_raw_item :: (using _pool: *SimplePool, _type: *Type_Info, _index: s32) -> *SimplePool(*void).Item
@@ -195,6 +197,7 @@ pool_move_item_between_lists :: (using _pool: *SimplePool, _type: *Type_Info, _s
         }
     }
     _target_list.count += 1;
+    item.used = _target_list != *_pool.unused_list;
 }
 
 operator[] :: (using _pool: SimplePool($T), index: int) -> SimplePool(T).Item
