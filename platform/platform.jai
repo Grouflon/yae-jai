@@ -26,6 +26,8 @@ get_window_height :: (window_handle: *void) -> s32 { _, h: = get_window_size(win
 get_window_width :: () -> s32 { return get_window_width(yae.window_handle); }
 get_window_height :: () -> s32 { return get_window_height(yae.window_handle); }
 
+set_window_title :: (title: string) { set_window_title(yae.window_handle, title); }
+
 get_viewport_size :: () -> IntVector2 { w, h: = get_viewport_size(yae.window_handle); return .{w, h}; }
 get_viewport_width :: (window_handle: *void) -> s32 { w, _: = get_viewport_size(window_handle); return w; }
 get_viewport_width :: () -> s32 { return get_viewport_width(yae.window_handle); }

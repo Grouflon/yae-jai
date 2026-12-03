@@ -40,6 +40,11 @@ is_window_focused :: () -> bool
     return input_application_has_focus;
 }
 
+set_window_title :: (window_handle: *void, title: string) -> bool
+{
+    return xx Windows.SetWindowTextA(window_handle, temp_c_string(title));
+}
+
 mouse_position: Vector2;
 get_mouse_position :: (window_handle: *void) -> Vector2
 {
