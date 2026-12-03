@@ -166,45 +166,50 @@ save_file_dialog :: (initial_path: string, extension: string, extension_descript
 {
     params: = SaveFileDialogParams.{
         initial_path = initial_path,
-        extension = extension
+        extension = extension,
+        filters = build_savefile_filters(extension, extension_description)
     };
 
-    filters: [..]SaveFileDialogParams.Filter;
-    filters.allocator = temporary_allocator;
-    array_add(*filters, .{ extension_description, tprint("*.%", extension) });
-    array_add(*filters, .{ "All Files", "*.*" });
-    params.filters = filters;
-
     success, path: = save_file_dialog(params);
-    path = normalize_path(path);
+    if success
+    {
+        path = normalize_path(path);
+    }
     return success, path;
 }
 
 save_file_dialog :: (params: SaveFileDialogParams) -> bool, string
 {
-    push_allocator(temporary_allocator);
-    file_name: *u8 = xx alloc(params.max_path_length);
-    memset(file_name, 0, params.max_path_length);
-
-    filter_str_builder: String_Builder;
-    init_string_builder(*filter_str_builder);
-    for filter: params.filters
-    {
-        append(*filter_str_builder, tprint("%1 (%2)\0%2\0", filter.name, filter.wildcard));
-    }
-
-    arg_struct: Windows.OPENFILENAMEA;
-    arg_struct.lStructSize = size_of(Windows.OPENFILENAMEA);
-    arg_struct.lpstrFilter = temp_c_string(builder_to_string(*filter_str_builder));
-    arg_struct.lpstrFile = file_name;
-    arg_struct.nMaxFile = params.max_path_length;
-    arg_struct.lpstrInitialDir = temp_c_string(get_absolute_path(params.initial_path));
-    arg_struct.Flags = 0x00080000 | 0x00000004 | 0x00000008; // .OFN_EXPLORER | .OFN_HIDEREADONLY | .OFN_NOCHANGEDIR;
-    arg_struct.lpstrDefExt = temp_c_string(params.extension);
+    arg_struct: = build_openfilename_struct(params);
 
     result: = Windows.GetSaveFileNameA(*arg_struct) == .TRUE;
 
-    return result, copy_temporary_string(to_string(file_name));
+    return result, copy_temporary_string(to_string(arg_struct.lpstrFile));
+}
+
+open_file_dialog :: (initial_path: string, extension: string, extension_description: string) -> bool, string
+{
+    params: = SaveFileDialogParams.{
+        initial_path = initial_path,
+        extension = extension,
+        filters = build_savefile_filters(extension, extension_description)
+    };
+
+    success, path: = open_file_dialog(params);
+    if success
+    {
+        path = normalize_path(path);
+    }
+    return success, path;
+}
+
+open_file_dialog :: (params: SaveFileDialogParams) -> bool, string
+{
+    arg_struct: = build_openfilename_struct(params);
+
+    result: = Windows.GetOpenFileNameA(*arg_struct) == .TRUE;
+
+    return result, copy_temporary_string(to_string(arg_struct.lpstrFile));
 }
 
 #scope_file
@@ -212,22 +217,56 @@ save_file_dialog :: (params: SaveFileDialogParams) -> bool, string
 #if OS == .WINDOWS
 {
 
-GetConsoleWindow :: () -> Windows.HWND #foreign kernel32;
+    build_openfilename_struct :: (params: SaveFileDialogParams) -> Windows.OPENFILENAMEA
+    {
+        push_allocator(temporary_allocator);
+        file_name: *u8 = xx alloc(params.max_path_length);
+        memset(file_name, 0, params.max_path_length);
 
-GetWindowTextA :: (window: Windows.HWND, out_str: *u8, max_string_length: s32) -> s32 #foreign user32;
-EnumWindows :: (f: #type (window: Windows.HWND, data: *void) -> bool #c_call, data: *void) -> bool #foreign user32;
-GetModuleFileNameExA :: (hProcess: Windows.HANDLE, hModule: *void, lpFileName: *u8, nSize: s32) -> s32 #foreign psapi;
-GetWindowThreadProcessId :: (hWnd: Windows.HWND, lpdwProcessId: *s32 ) -> s32 #foreign user32;
-OpenProcess :: (dwDesiredAccess: s32, bInheritHandle: bool, dwProcessId: s32) -> Windows.HANDLE #foreign kernel32;
-CloseHandle :: (hObject: Windows.HANDLE) -> bool #foreign kernel32;
-DestroyWindow :: (hWnd: Windows.HWND) -> bool #foreign user32;
+        filter_str_builder: String_Builder;
+        init_string_builder(*filter_str_builder);
+        for filter: params.filters
+        {
+            append(*filter_str_builder, tprint("%1 (%2)\0%2\0", filter.name, filter.wildcard));
+        }
 
-Windows :: #import "Windows";
-kernel32 :: #system_library "kernel32";
-psapi :: #system_library "psapi";
-user32 :: #system_library "user32";
+        arg_struct: Windows.OPENFILENAMEA;
+        arg_struct.lStructSize = size_of(Windows.OPENFILENAMEA);
+        arg_struct.lpstrFilter = temp_c_string(builder_to_string(*filter_str_builder));
+        arg_struct.lpstrFile = file_name;
+        arg_struct.nMaxFile = params.max_path_length;
+        arg_struct.lpstrInitialDir = temp_c_string(get_absolute_path(yae_resolve_path(params.initial_path)));
+        arg_struct.Flags = 0x00080000 | 0x00000004 | 0x00000008; // .OFN_EXPLORER | .OFN_HIDEREADONLY | .OFN_NOCHANGEDIR;
+        arg_struct.lpstrDefExt = temp_c_string(params.extension);
 
-#import "Process";
+        return arg_struct;
+    }
+
+    build_savefile_filters :: (extension: string, extension_description: string) -> []SaveFileDialogParams.Filter
+    {
+        filters: [..]SaveFileDialogParams.Filter;
+        filters.allocator = temporary_allocator;
+        array_add(*filters, .{ extension_description, tprint("*.%", extension) });
+        array_add(*filters, .{ "All Files", "*.*" });
+        return filters;
+    }
+
+    GetConsoleWindow :: () -> Windows.HWND #foreign kernel32;
+
+    GetWindowTextA :: (window: Windows.HWND, out_str: *u8, max_string_length: s32) -> s32 #foreign user32;
+    EnumWindows :: (f: #type (window: Windows.HWND, data: *void) -> bool #c_call, data: *void) -> bool #foreign user32;
+    GetModuleFileNameExA :: (hProcess: Windows.HANDLE, hModule: *void, lpFileName: *u8, nSize: s32) -> s32 #foreign psapi;
+    GetWindowThreadProcessId :: (hWnd: Windows.HWND, lpdwProcessId: *s32 ) -> s32 #foreign user32;
+    OpenProcess :: (dwDesiredAccess: s32, bInheritHandle: bool, dwProcessId: s32) -> Windows.HANDLE #foreign kernel32;
+    CloseHandle :: (hObject: Windows.HANDLE) -> bool #foreign kernel32;
+    DestroyWindow :: (hWnd: Windows.HWND) -> bool #foreign user32;
+
+    Windows :: #import "Windows";
+    kernel32 :: #system_library "kernel32";
+    psapi :: #system_library "psapi";
+    user32 :: #system_library "user32";
+
+    #import "Process";
 
 }
 else
