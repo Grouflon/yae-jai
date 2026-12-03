@@ -3,7 +3,7 @@ SETTINGS_PATH :: "temp/settings.json";
 Settings :: struct
 {
     sections: Table(StringHash, SettingsSection);
-    cached_json_settings: string;
+    are_settings_dirty: bool;
     skip_next_reload: bool;
 
     #if FILE_WATCH_SUPPORTED
@@ -65,9 +65,6 @@ settings_shutdown :: ()
         deinit(watcher);
         watcher = .{};
     }
-
-    free(cached_json_settings);
-    cached_json_settings = .{};
 }
 
 register_settings_section :: (name: string, data: *$T, before_load_callback: LoadSettingsCallback = null, after_load_callback: LoadSettingsCallback = null)
@@ -97,6 +94,12 @@ settings_update :: ()
     settings_save_if_changed();
 }
 
+mark_settings_dirty :: ()
+{
+    using yae.settings;
+    are_settings_dirty = true;
+}
+
 // @NOTE(remi): This will become inefficient as the size of settings grow. But is very convenient until then (no need to mark settings dirty on the user side)
 settings_save_if_changed :: ()
 {
@@ -104,20 +107,19 @@ settings_save_if_changed :: ()
 
     using yae.settings;
 
+    if ! are_settings_dirty return;
+
     serializer: JsonSerializer;
     serializer_begin(*serializer, .WRITE);
     serialize_settings(*serializer);
     serializer_end(*serializer);
 
     current_json_settings: = json_serializer_get_json_string(*serializer);
+    skip_next_reload = true;
+    are_settings_dirty = false;
+    make_directory_if_it_does_not_exist(get_directory(SETTINGS_PATH), true);
+    write_entire_file(SETTINGS_PATH, current_json_settings);
 
-    if current_json_settings != cached_json_settings
-    {
-        skip_next_reload = true;
-        make_directory_if_it_does_not_exist(get_directory(SETTINGS_PATH), true);
-        write_entire_file(SETTINGS_PATH, current_json_settings);
-        replace_string(*cached_json_settings, current_json_settings);
-    }
 }
 
 #scope_file
@@ -156,7 +158,6 @@ load_settings :: ()
         log_error("Cannot read settings: Malformed json file \"%\".", SETTINGS_PATH);
         return;
     }
-    replace_string(*cached_json_settings, content);
 
     for section: sections
     {
@@ -177,6 +178,7 @@ load_settings :: ()
             section.after_load_callback(section.data);
         }
     }
+    are_settings_dirty = false;
 }
 
 serialize_settings :: (serializer: *Serializer) -> bool

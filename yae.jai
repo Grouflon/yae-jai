@@ -212,10 +212,7 @@ yae_frame :: (dt: float)
     frame += 1;
     // time += dt;
 
-    // Update Windows rects
-    { success, rect: = get_window_rect(debugger_handle);                if success yae.debugger_window_rect = rect; }
-    { success, rect: = get_window_rect(get_console_window_handle());    if success yae.console_window_rect = rect; }
-    { success, rect: = get_window_rect(window_handle);                  if success yae.app_window_rect = rect; }
+    update_window_rects();
     
     // Update
     {
@@ -289,6 +286,28 @@ yae_refresh_gamepads :: ()
 }
 
 #scope_file
+
+update_window_rects :: ()
+{
+    settings_changed: = false;
+
+    update_rect :: (rect_ptr: *IntBounds, handle: *void) -> bool
+    {
+        success, rect: = get_window_rect(handle);
+        if success && rect != rect_ptr.*
+        {
+            rect_ptr.* = rect;
+            return true;
+        }
+        return false;
+    }
+
+    settings_changed = update_rect(*yae.debugger_window_rect, yae.debugger_handle) || settings_changed;
+    settings_changed = update_rect(*yae.console_window_rect, get_console_window_handle()) || settings_changed;
+    settings_changed = update_rect(*yae.app_window_rect, yae.window_handle) || settings_changed;
+
+    if settings_changed mark_settings_dirty();
+}
 
 #import "Input";
 #import "Gamepad";
