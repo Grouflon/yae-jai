@@ -54,7 +54,7 @@ resource_editor_update :: (resource_editor: *ResourceEditor, dt: float) -> bool
         serializer_begin(*serializer, .WRITE);
         resource_serialize(*serializer, resource_editor.resource);
         serializer_end(*serializer);
-        resource_editor.cached_before_modification_data = json_serializer_get_json_string(*serializer, context.default_allocator);
+        resource_editor.cached_before_modification_data = json_serializer_get_json_string(*serializer, allocator = context.default_allocator);
     }
 
     modified: = false;
@@ -89,7 +89,7 @@ resource_editor_update :: (resource_editor: *ResourceEditor, dt: float) -> bool
         serializer_begin(*serializer, .WRITE);
         resource_serialize(*serializer, resource_editor.resource);
         serializer_end(*serializer);
-        after_modification_data: = json_serializer_get_json_string(*serializer, context.default_allocator);
+        after_modification_data: = json_serializer_get_json_string(*serializer, allocator = context.default_allocator);
 
         add_data_change_command(
             resource_editor.resource,

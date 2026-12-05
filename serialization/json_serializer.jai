@@ -78,14 +78,14 @@ json_serializer_write_json_file :: (serializer: *JsonSerializer, path :string) -
     return true;
 }
 
-json_serializer_get_json_string :: (serializer: *JsonSerializer, allocator: Allocator = temporary_allocator) -> string
+json_serializer_get_json_string :: (serializer: *JsonSerializer, minify:bool = false, allocator: Allocator = temporary_allocator) -> string
 {
     assert(serializer != null);
     assert(serializer.mode == .NONE);
 
     push_allocator(allocator);
     builder: String_Builder;
-    json_write_json_value(*builder, serializer.root_value);
+    json_write_json_value(*builder, serializer.root_value, indent_char = ifx minify then "" else "\t");
     json_string: = builder_to_string(*builder);
 
     return json_string;
