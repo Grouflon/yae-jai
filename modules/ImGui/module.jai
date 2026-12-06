@@ -25,6 +25,11 @@ Value :: (prefix: *u8, v: Vector4)
     Text("%: {%,%,%,%}", to_string(prefix), v.x, v.y, v.z, v.w);
 }
 
+Value :: (prefix: *u8, v: $T)
+{
+    Text("%: %", to_string(prefix), tprint("%", v));
+}
+
 ImDrawCallback :: #type (parent_list: *ImDrawList, cmd: *ImDrawCmd) #c_call;
 
 #scope_module
