@@ -1,3 +1,11 @@
+StringRepository :: struct
+{
+    hash_function: #type (str: string) -> u32 = default_string_hash_function;
+    hash_to_string : Table(u32, string);
+}
+default_string_repository: StringRepository;
+#add_context string_repository: *StringRepository;
+
 StringHash :: struct
 {
     str: string;
@@ -6,9 +14,10 @@ StringHash :: struct
 
 string_hash :: (str: string) -> StringHash
 {
-    hash: u32 = Hash.get_hash(str);
+    repository: = get_string_repository();
 
-    str_ptr, added: = find_or_add(*string_hash_repository, hash);
+    hash: u32 = repository.hash_function(str);
+    str_ptr, added: = find_or_add(*repository.hash_to_string, hash);
     if added
     {
         str_ptr.* = copy_string(str);
@@ -20,13 +29,19 @@ string_hash :: (str: string) -> StringHash
     return .{str_ptr.*, hash};
 }
 
-free_string_hash_repository :: ()
+reset_string_repository :: ()
 {
-    for str: string_hash_repository
+    repository: = get_string_repository();
+    reset_string_repository(repository);
+}
+
+reset_string_repository :: (repository: *StringRepository)
+{
+    for str: repository.hash_to_string
     {
         free(str);
     }
-    table_free(*string_hash_repository);
+    table_reset_and_free(*repository.hash_to_string);
 }
 
 operator == :: (a: StringHash, b: StringHash) -> bool
@@ -36,7 +51,19 @@ operator == :: (a: StringHash, b: StringHash) -> bool
 
 #scope_file
 
-string_hash_repository : Table(u32, string);
+get_string_repository :: () -> *StringRepository
+{
+    if context.string_repository != null
+    {
+        return context.string_repository;
+    }
+    return *default_string_repository;
+}
+
+default_string_hash_function :: (str: string) -> u32
+{
+    return Hash.get_hash(str);
+}
 
 get_hash :: (string_hash: StringHash) -> u32
 {

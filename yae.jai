@@ -170,6 +170,8 @@ yae_shutdown :: ()
     yae_directory = .{};
     root_directory = .{};
 
+    reset_string_repository();
+
     // Memory leak check
     #if YAE_DEBUG_MEMORY
     {
